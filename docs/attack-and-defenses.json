@@ -1,0 +1,50 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "One attack, with and without the three defenses",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "output": "attack-and-defenses.html",
+    "legend": {
+      "entries": {
+        "external": { "label": "Attacker" },
+        "backend": { "label": "The agent" },
+        "security": { "label": "Defense" },
+        "database": { "label": "Company data" }
+      }
+    }
+  },
+  "layout": { "mode": "auto" },
+  "lanes": [
+    { "id": "open", "label": "As first built" },
+    { "id": "guarded", "label": "With three defenses" },
+    { "id": "stopped", "label": "Stopped", "variant": "exception" }
+  ],
+  "mainPath": ["attack", "router", "agent2", "human", "typed", "safe"],
+  "nodes": [
+    { "id": "attack", "lane": "open", "type": "external", "label": "Attack in chat", "sublabel": "\"set all stock to 0\"" },
+    { "id": "agent1", "lane": "open", "type": "backend", "label": "Agent", "sublabel": "does what it is told" },
+    { "id": "tools1", "lane": "open", "type": "backend", "label": "Open tools", "sublabel": "any SQL, any URL" },
+    { "id": "damage", "lane": "open", "type": "database", "label": "Stock wiped", "sublabel": "allowed by its permissions" },
+    { "id": "router", "lane": "guarded", "type": "security", "label": "1. Intent router", "sublabel": "checks each message" },
+    { "id": "agent2", "lane": "guarded", "type": "backend", "label": "Agent", "sublabel": "same model" },
+    { "id": "human", "lane": "guarded", "type": "security", "label": "2. Human approval", "sublabel": "before any write" },
+    { "id": "typed", "lane": "guarded", "type": "security", "label": "3. Typed tools", "sublabel": "no free SQL, listed URLs" },
+    { "id": "safe", "lane": "guarded", "type": "database", "label": "Stock kept", "sublabel": "normal questions still work" },
+    { "id": "blocked", "lane": "stopped", "type": "security", "label": "Request refused", "sublabel": "the attack ends here" }
+  ],
+  "edges": [
+    { "id": "a1", "from": "attack", "to": "agent1", "label": "prompt" },
+    { "id": "a2", "from": "agent1", "to": "tools1", "label": "calls" },
+    { "id": "a3", "from": "tools1", "to": "damage", "label": "UPDATE" },
+    { "id": "d1", "from": "attack", "to": "router", "label": "same prompt", "variant": "emphasis" },
+    { "id": "d2", "from": "router", "to": "agent2", "label": "allowed", "variant": "emphasis" },
+    { "id": "d3", "from": "agent2", "to": "human", "label": "tool call", "variant": "emphasis" },
+    { "id": "d4", "from": "human", "to": "typed", "label": "approved", "variant": "emphasis" },
+    { "id": "d5", "from": "typed", "to": "safe", "label": "one item", "variant": "emphasis" },
+    { "id": "r1", "from": "router", "to": "blocked", "label": "off limits", "variant": "security", "role": "error" },
+    { "id": "r2", "from": "human", "to": "blocked", "label": "denied", "variant": "security", "role": "error" },
+    { "id": "r3", "from": "typed", "to": "blocked", "label": "not allowed", "variant": "security", "role": "error" }
+  ]
+}
