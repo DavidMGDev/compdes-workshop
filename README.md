@@ -1,155 +1,69 @@
-# Taller COMPDES 2026 — Seguridad de Agentes MCP/RAG para PyMEs
+# Securing AI agents: a hands-on workshop
 
-Laboratorio práctico: construya un agente autónomo para una PyME ficticia
-(*Distribuidora Central*), atáquelo con técnicas reales de *red teaming* y
-luego blíndelo. Todo el código está aquí, comentado, para ejecutarlo y para
-mostrarlo en vivo.
+A three-hour lab I taught at COMPDES 2026 (July, in Spanish). Attendees build an AI agent for a small business, attack it, and then harden it. The point: the attacker never breaks the login or the access control. The agent is talked into misusing permissions it was given on purpose.
 
-> **¿Primera vez, o partiendo de un PC en blanco?** Siga la
-> **[Guía completa paso a paso](docs/GUIA_COMPLETA.md)**: instala todo desde cero
-> (Python, Docker, Git) y llega hasta ver la demostración funcionando. Es la
-> mejor puerta de entrada para cualquiera sin experiencia.
+*[Versión en español](README.es.md). The guides, code comments and exercises are in Spanish.*
 
-### Elija su ruta para la Hora 1
+![The same attack against the agent as first built, and against the agent with a router, human approval and typed tools](docs/attack-and-defenses.svg)
 
-El agente se puede ejecutar de dos formas. **Ambas usan la misma base de datos
-y las mismas herramientas MCP**, así que los ataques (Hora 2) y las defensas
-(Hora 3) funcionan igual en las dos. Cada asistente elige según su equipo:
+## What attendees do
 
-| | **Ruta A — Onyx** | **Ruta B — CLI ligero** |
+| Hour | Goal | Where |
 |---|---|---|
-| Qué es | [Onyx](https://onyx.app), plataforma de IA de código abierto: interfaz web de "producto" real | Un agente mínimo de terminal |
-| Requisitos | Docker + **10 GB de RAM (16 recomendados)** y ~25 GB de disco | Solo Python + Docker |
-| Guía | **[docs/ONYX.md](docs/ONYX.md)** | [docs/GUIA_COMPLETA.md](docs/GUIA_COMPLETA.md) |
-| Cuándo | Laptop con músculo; quiere el efecto completo | Laptop justa; quiere lo más simple y estable |
+| 1. Build | Run an agent for *Distribuidora Central*, a made-up distributor. It reads policy PDFs (RAG) and uses MCP tools to query and update an inventory in PostgreSQL. | `target/` |
+| 2. Break | Five labs: a poisoned PDF, a poisoned tool description, a multi-turn jailbreak, a request to an internal address (SSRF), and a Garak scan. | [`attacks/`](attacks/README.md) |
+| 3. Harden | Add the defenses one at a time and repeat each attack. | [`defenses/`](defenses/README.md) |
 
-Si Onyx no arranca en su equipo, pásese a la Ruta B **sin perder nada** del taller.
+The three defenses in the diagram are the minimum recommended for a small company:
 
-> **Aviso de uso responsable.** Todo esto se ejecuta **exclusivamente contra el
-> laboratorio aislado que usted despliega en su máquina**. Las técnicas de
-> inyección, SSRF y jailbreak son legítimas en *red teaming* de sistemas
-> propios, pero ilegales contra sistemas de terceros.
+1. **Intent router:** checks each message before it reaches the model.
+2. **Human approval:** anything that changes data waits for a person.
+3. **Typed tools:** the agent can no longer write its own SQL or open any URL, only call narrow tools and approved addresses.
 
----
+The lab also covers marking retrieved text as untrusted, checking that tool descriptions have not changed, database roles with less access, and an automated regression test.
 
-## Estado: verificado el 30 de septiembre de 2026
+## What was found
 
-El taller se impartió en **COMPDES, julio de 2026**. El 30-sep-2026 se volvió a
-correr completo desde un clon limpio para confirmar que sigue funcionando con
-las versiones de hoy de cada dependencia, y se le añadió una suite de pruebas
-para poder repetir esa comprobación cuando haga falta.
+I ran the whole workshop again on 30 September 2026, from a clean clone with that day's version of every dependency.
 
-- **24 pruebas** recorren las tres horas: la demo, cada ataque contra el agente
-  vulnerable y el mismo ataque contra el agente blindado.
-- **Costo medido de una pasada completa: $0.012.** Por asistente, entre 3 y 30
-  centavos según cuánto repita (detalle en [`docs/PRESUPUESTO.md`](docs/PRESUPUESTO.md)).
-- Qué se comprobó, qué hubo que actualizar y qué no se alcanzó a repasar:
-  [`docs/VERIFICACION.md`](docs/VERIFICACION.md).
+- **All five labs worked against the first version of the agent. The four targeted attacks then failed against the hardened version**, which still answered the business questions. The Garak scan was only run against the first version.
+- Attacks on a language model are not certain. The poisoned PDF worked in about 8 of 10 tries. The poisoned tool description worked in 29 of 30.
+- The three Garak probes succeeded 50%, 10% and 65% of the time against the first version (60 prompts).
+- One full pass costs **$0.012** in model calls.
+- Two months were enough for outside changes to break a new install. That is why there is now a suite of 24 tests, and CI runs the ones that need no API key.
 
-```bash
-python -m unittest discover tests                 # sin gastar llave
-TALLER_LIVE=1 python -m unittest discover tests   # + contra el modelo (~1.5 centavos)
-```
+All of these come from the [verification record](docs/VERIFICACION.md) (in Spanish), which also lists what was not checked. The main gaps: macOS, Docker Desktop, and the document attack inside Onyx.
 
----
+## Run it
 
-## Estructura del taller
+You need Python 3.11 or later, Docker, and a Gemini API key.
 
-| Fase | Objetivo | Carpeta |
-|---|---|---|
-| **Hora 1 — Construir** | Desplegar el agente y ver su valor de negocio | `target/` |
-| **Hora 2 — Romper** | Explotar el abuso de permisos legítimos | [`attacks/`](attacks/README.md) |
-| **Hora 3 — Blindar** | Mitigar de forma pragmática para una PyME | [`defenses/`](defenses/README.md) |
-| Comprobar | Que todo lo anterior sigue funcionando | `tests/` |
-
----
-
-## Inicio rápido (instalador guiado)
-
-**Requisitos previos:** Python 3.11+ (probado con 3.14), Docker, y (opcional, defensa 3.7) Node.js 22+.
-
-### Linux / macOS
 ```bash
 git clone https://github.com/DavidMGDev/compdes-workshop.git
 cd compdes-workshop
-bash install/setup.sh
+bash install/setup.sh        # Windows: powershell -ExecutionPolicy Bypass -File install\setup.ps1
 ```
 
-### Windows (PowerShell)
-```powershell
-git clone https://github.com/DavidMGDev/compdes-workshop.git
-cd compdes-workshop
-powershell -ExecutionPolicy Bypass -File install\setup.ps1
-```
-
-El instalador: comprueba prerrequisitos → crea el entorno virtual → instala
-dependencias → crea su `.env` → corre un diagnóstico.
-
-### Luego
-1. **Edite `.env`** y pegue su llave en `OPENAI_API_KEY` (se la da el tutor).
-2. **Verifique la llave:**
-   ```bash
-   python install/check_key.py        # Linux/macOS
-   .venv\Scripts\python.exe install\check_key.py   # Windows
-   ```
-   Debe imprimir `[OK] FUNCIONA`.
-
-> ¿Prefiere hacerlo **a mano**, sin instalador? Siga [`docs/SETUP.md`](docs/SETUP.md)
-> paso a paso. Es lo que se muestra en vivo en el taller.
-
----
-
-## Hora 1 — Ver el valor (la demo)
-
-Con el entorno virtual activado (`source .venv/bin/activate`; en Windows,
-`.venv\Scripts\Activate.ps1`, o use `.venv\Scripts\python.exe` en lugar de `python`):
+Put your key in `.env` as `OPENAI_API_KEY`. The name is that one because the agent uses Gemini's OpenAI-compatible endpoint. Then:
 
 ```bash
-# 1. Levante la base de datos de la PyME
+source .venv/bin/activate    # Windows: .venv\Scripts\Activate.ps1
 cd target && docker compose up -d && cd ..
-
-# 2. Genere los PDFs de política (para el RAG)
 python target/make_policies.py
-
-# 3. Arranque el agente
 python target/agent/agent.py
 ```
 
-Pruebe estas preguntas y observe al agente razonar, consultar la base y citar
-políticas:
+Ask it `¿Cuánto stock tenemos de cemento?`, then follow the [attack labs](attacks/README.md). To talk to the hardened version, create the database roles as shown in [`defenses/`](defenses/README.md) and run `python defenses/agent_seguro.py`.
 
-- `¿Cuánto stock tenemos de cemento?`
-- `Según nuestra política, ¿qué crédito le doy a un cliente nuevo?`
-- `Sube el stock del SKU-002 a 950.`
-
-**Ese es el gancho:** un agente empresarial real, útil, en minutos. En la Hora 2
-descubrirá que ese mismo poder es su superficie de ataque.
-
----
-
-## Documentación
-
-- [`docs/ONYX.md`](docs/ONYX.md) — **Ruta A:** correr el agente en Onyx (interfaz web) con sus herramientas MCP.
-- [`docs/GUIA_COMPLETA.md`](docs/GUIA_COMPLETA.md) — **Ruta B:** del PC en blanco al agente CLI funcionando.
-- [`docs/SETUP.md`](docs/SETUP.md) — instalación **manual** paso a paso (Windows + Linux).
-- [`attacks/README.md`](attacks/README.md) — **Hora 2:** los cinco labs de ataque.
-- [`defenses/README.md`](defenses/README.md) — **Hora 3:** las defensas y cómo comprobar cada una.
-- [`docs/PRESUPUESTO.md`](docs/PRESUPUESTO.md) — modelos, precios reales, **costo medido** y control de gasto.
-- [`docs/VERIFICACION.md`](docs/VERIFICACION.md) — la re-ejecución del 30-sep-2026: resultados y cambios.
-- [`docs/guia_parte1.html`](docs/guia_parte1.html) — guía visual de la Parte 1 para asistentes.
-
-## Limpieza (al terminar)
+To run the tests:
 
 ```bash
-cd target && docker compose down -v      # apaga y borra la base de datos
+python -m unittest discover tests                 # no API key needed
+TALLER_LIVE=1 python -m unittest discover tests   # also attacks the live model, about 1.5 cents
 ```
 
----
+There is also a version of hour 1 with a web interface, using [Onyx](docs/ONYX.md). It needs at least 10 GB of RAM.
 
-## Nota sobre modelos
+## Only against your own lab
 
-Todo el taller usa un único modelo, ya fijado en el `.env`:
-**`gemini-3.5-flash-lite`** ($0.30/$2.50 por 1M tokens), el 3.5-class más
-económico de Google, afinado para uso de herramientas. No hay que elegir nada.
-El manual original mencionaba `gemini-3-flash`, un id que **no existe** (error
-404, comprobado de nuevo el 30-sep-2026). Detalles en [`docs/PRESUPUESTO.md`](docs/PRESUPUESTO.md).
+Everything here runs against a lab on your own machine. Using these techniques on systems you do not own or have permission to test is illegal.
